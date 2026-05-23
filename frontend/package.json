@@ -1,0 +1,33 @@
+{
+  "name": "erpnext-ui-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@formkit/auto-animate": "^0.8.2",
+    "@vueuse/core": "^13.1.0",
+    "apexcharts": "^5.13.0",
+    "feather-icons": "^4.29.2",
+    "frappe-ui": "^0.1.96",
+    "lucide-vue-next": "^0.513.0",
+    "pinia": "^3.0.2",
+    "socket.io-client": "^4.8.3",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0",
+    "vue3-apexcharts": "^1.11.1"
+  },
+  "devDependencies": {
+    "@iconify-json/lucide": "^1.2.109",
+    "@vitejs/plugin-vue": "^5.2.4",
+    "autoprefixer": "^10.4.21",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "unplugin-icons": "^22.5.0",
+    "vite": "^6.3.5"
+  }
+}

@@ -1,0 +1,44 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Dependency directories
+node_modules/
+jspm_packages/
+
+# Production build outputs
+dist/
+dist-ssr/
+*.local
+
+# Editor/IDE configs
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# TypeScript / Build caches
+.tsconfig.tsbuildinfo
+.vite/
+.nuxt/
+
+# Environment files (Contains secret API keys)
+.env
+.env.local
+.env.*.local
+
+# Unit test coverage reports
+coverage/
+cypress/downloads/
+
+# System files
+.DS_Store
+Thumbs.db
