@@ -26,6 +26,7 @@ export default {
           0: 'var(--surface-0)',
           50: 'var(--surface-50)',
           100: 'var(--surface-100)',
+          150: 'var(--surface-150)',
           200: 'var(--surface-200)',
           300: 'var(--surface-300)',
           400: 'var(--surface-400)',

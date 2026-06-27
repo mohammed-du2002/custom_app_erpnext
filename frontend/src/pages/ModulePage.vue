@@ -1,36 +1,56 @@
 <script setup>
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useAuthStore } from '@/stores/auth'
 import { useLocale } from '@/composables/useLocale'
 
 const props = defineProps({
   module: { type: String, required: true }
 })
 
+const router = useRouter()
 const workspaceStore = useWorkspaceStore()
+const authStore = useAuthStore()
 const { t, tf } = useLocale()
 
 const activeModule = computed(() => {
-  return workspaceStore.modules.find(m => m.id === props.module) || workspaceStore.modules[0]
+  return workspaceStore.modules.find(m => m.id === props.module)
+})
+
+const accessState = computed(() => {
+  if (authStore.isLoading) return 'loading'
+  if (!activeModule.value) return 'missing'
+  if (!workspaceStore.canUserAccessModule(
+    props.module,
+    authStore.userRoles,
+    authStore.user?.name,
+  )) return 'denied'
+  return 'allowed'
 })
 
 const moduleSections = computed(() => {
-  if (activeModule.value.sections) {
-    return activeModule.value.sections
-  }
-  return [{
+  if (!activeModule.value) return []
+  const sections = activeModule.value.sections || [{
     title: activeModule.value.name,
     titleAr: activeModule.value.nameAr,
     description: activeModule.value.description,
     descriptionAr: activeModule.value.descriptionAr,
     actions: activeModule.value.actions || [],
   }]
+  return sections.map((section) => ({
+    ...section,
+    actions: workspaceStore.filterActionsForApps(section.actions || []),
+  }))
 })
 
 const gradientClasses = {
   'gradient-card-blue': 'from-blue-600 to-indigo-600',
   'gradient-card-violet': 'from-violet-600 to-fuchsia-600',
   'gradient-card-emerald': 'from-emerald-600 to-teal-600',
+  'gradient-card-amber': 'from-amber-600 to-orange-600',
+  'gradient-card-rose': 'from-rose-600 to-pink-600',
+  'gradient-card-cyan': 'from-cyan-600 to-teal-600',
 }
 
 const actionIcons = {
@@ -62,20 +82,38 @@ function handleAction(action) {
 
 <template>
   <div class="p-4 lg:p-6 space-y-6">
-    <!-- Header banner -->
+    <div v-if="accessState === 'loading'" class="card-interactive bg-surface-0 p-8">
+      <div class="space-y-4 max-w-lg mx-auto">
+        <div class="skeleton h-8 w-48 mx-auto"></div>
+        <div class="skeleton h-4 w-64 mx-auto"></div>
+        <div class="grid grid-cols-2 gap-4 mt-6">
+          <div v-for="n in 4" :key="n" class="skeleton h-24 rounded-xl"></div>
+        </div>
+      </div>
+    </div>
+
+    <div v-else-if="accessState !== 'allowed'" class="card-interactive bg-surface-0 p-8 text-center">
+      <h1 class="text-lg font-semibold text-[var(--text-primary)]">{{ t('Module not available', 'الموديل غير متاح') }}</h1>
+      <p class="text-sm text-[var(--text-secondary)] mt-2">
+        {{ accessState === 'missing'
+          ? t('This module does not exist.', 'هذا الموديل غير موجود.')
+          : t('You do not have permission to access this module.', 'ليس لديك صلاحية للوصول إلى هذا الموديل.') }}
+      </p>
+      <button @click="router.push('/')" class="mt-4 px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-medium">{{ t('Back to Dashboard', 'العودة للوحة القيادة') }}</button>
+    </div>
+
+    <template v-else>
     <div class="rounded-2xl p-6 lg:p-8 text-white bg-gradient-to-r shadow-lg relative overflow-hidden" :class="gradientClasses[activeModule.gradient]">
       <div class="relative z-10">
         <span class="text-xs font-semibold uppercase tracking-wider text-white/70">{{ t('Module View', 'عرض الموديل') }}</span>
         <h1 class="text-2xl lg:text-3xl font-display font-bold mt-1">{{ tf(activeModule, 'name') }}</h1>
         <p class="text-sm text-white/80 mt-2 max-w-xl">{{ tf(activeModule, 'description') }}</p>
       </div>
-      <!-- Decorative circle -->
       <div class="absolute -right-10 -bottom-10 w-40 h-40 rounded-full bg-white/10 blur-xl"></div>
     </div>
 
-    <!-- Module sections -->
     <div class="space-y-6">
-      <div v-if="activeModule.id === 'financial'" class="rounded-2xl border border-surface-200 bg-surface-50 p-5 text-sm text-[var(--text-primary)]">
+      <div v-if="activeModule.id === 'financial'" class="rounded-2xl border border-surface-200 bg-surface-50 dark:bg-surface-100/40 p-5 text-sm text-[var(--text-primary)]">
         <h2 class="text-base font-semibold">{{ t('Party Accounts', 'حسابات الأطراف') }}</h2>
         <p class="mt-2 leading-relaxed text-[var(--text-secondary)]">
           {{ t(
@@ -85,12 +123,42 @@ function handleAction(action) {
         </p>
       </div>
 
-      <div v-else-if="activeModule.id === 'operations'" class="rounded-2xl border border-surface-200 bg-surface-50 p-5 text-sm text-[var(--text-primary)]">
+      <div v-else-if="activeModule.id === 'inventory'" class="rounded-2xl border border-surface-200 bg-surface-50 dark:bg-surface-100/40 p-5 text-sm text-[var(--text-primary)]">
         <h2 class="text-base font-semibold">{{ t('Inventory Management', 'إدارة المخزون') }}</h2>
         <p class="mt-2 leading-relaxed text-[var(--text-secondary)]">
           {{ t(
             'Support multiple warehouses, item classifications, perpetual inventory, branch transfers, pricing, and stock alerts with operational reports.',
             'دعم المستودعات المتعددة، تصنيف الأصناف، الجرد المستمر، التحويلات بين الفروع، التسعير، وتنبيهات المخزون مع تقارير تشغيلية.'
+          ) }}
+        </p>
+      </div>
+
+      <div v-else-if="activeModule.id === 'purchasing'" class="rounded-2xl border border-surface-200 bg-surface-50 dark:bg-surface-100/40 p-5 text-sm text-[var(--text-primary)]">
+        <h2 class="text-base font-semibold">{{ t('Purchasing Cycle', 'دورة المشتريات') }}</h2>
+        <p class="mt-2 leading-relaxed text-[var(--text-secondary)]">
+          {{ t(
+            'Manage purchase requests, orders, receipts, prepayments, landed costs, and supplier payables.',
+            'إدارة طلبات الشراء، الأوامر، الاستلام، الدفعات المقدمة، تكاليف الشحن، وسداد الموردين.'
+          ) }}
+        </p>
+      </div>
+
+      <div v-else-if="activeModule.id === 'retail'" class="rounded-2xl border border-surface-200 bg-surface-50 dark:bg-surface-100/40 p-5 text-sm text-[var(--text-primary)]">
+        <h2 class="text-base font-semibold">{{ t('Retail & Multi-Branch Operations', 'عمليات التجزئة والفروع المتعددة') }}</h2>
+        <p class="mt-2 leading-relaxed text-[var(--text-secondary)]">
+          {{ t(
+            'Manage retail branches, POS devices, promotions, stock transfers, and ZATCA e-invoicing integrated with custom_erpnext.',
+            'إدارة فروع التجزئة، أجهزة نقاط البيع، العروض، تحويلات المخزون، والفوترة الإلكترونية ZATCA المتكاملة مع custom_erpnext.'
+          ) }}
+        </p>
+      </div>
+
+      <div v-else-if="activeModule.id === 'integration'" class="rounded-2xl border border-surface-200 bg-surface-50 dark:bg-surface-100/40 p-5 text-sm text-[var(--text-primary)]">
+        <h2 class="text-base font-semibold">{{ t('Sync Dashboard', 'لوحة المزامنة') }}</h2>
+        <p class="mt-2 leading-relaxed text-[var(--text-secondary)]">
+          {{ t(
+            'Monitor POS sync status, API integration settings, failed records, and device connectivity across branches.',
+            'مراقبة حالة مزامنة نقاط البيع، إعدادات التكامل، السجلات الفاشلة، واتصال الأجهزة عبر الفروع.'
           ) }}
         </p>
       </div>
@@ -104,11 +172,11 @@ function handleAction(action) {
             </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mt-6">
-            <button 
-              v-for="action in section.actions" 
+            <button
+              v-for="action in section.actions"
               :key="action.label"
               @click="handleAction(action)"
-              class="card-interactive bg-white p-5 flex items-center gap-4 text-start hover-lift group"
+              class="card-interactive bg-surface-0 border border-surface-100 p-5 flex items-center gap-4 text-start hover-lift group"
             >
               <div class="w-12 h-12 rounded-xl bg-brand-50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -129,5 +197,6 @@ function handleAction(action) {
         </div>
       </div>
     </div>
+    </template>
   </div>
 </template>

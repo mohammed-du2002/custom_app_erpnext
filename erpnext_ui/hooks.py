@@ -1,9 +1,10 @@
 app_name = "erpnext_ui"
 app_title = "Modern ERPNext UI"
 app_publisher = "Modern ERPNext UI Publisher"
-app_description = "Modern ERPNext Dashboard"
+app_description = "Production-ready modern ERPNext dashboard with retail integration"
 app_email = "test@example.com"
 app_license = "mit"
+app_version = "1.2.0"
 
 # Apps
 # ------------------
@@ -11,15 +12,14 @@ app_license = "mit"
 # required_apps = []
 
 # Each item in the list will be shown as an app in the apps page
-# add_to_apps_screen = [
-# 	{
-# 		"name": "erpnext_ui",
-# 		"logo": "/assets/erpnext_ui/logo.png",
-# 		"title": "Modern ERPNext UI",
-# 		"route": "/erpnext_ui",
-# 		"has_permission": "erpnext_ui.api.permission.has_app_permission"
-# 	}
-# ]
+add_to_apps_screen = [
+	{
+		"name": "erpnext_ui",
+		"logo": "/assets/erpnext_ui/logo.svg",
+		"title": "Modern ERPNext UI",
+		"route": "/dashboard",
+	}
+]
 
 # Includes in <head>
 # ------------------
@@ -57,7 +57,7 @@ app_license = "mit"
 # ----------
 
 # application home page (will override Website Settings)
-# home_page = "login"
+app_home = "/dashboard"
 
 # website user home page (by Role)
 # role_home_page = {
@@ -86,7 +86,8 @@ app_license = "mit"
 # ------------
 
 # before_install = "erpnext_ui.install.before_install"
-# after_install = "erpnext_ui.install.after_install"
+after_install = "erpnext_ui.install.after_install"
+after_migrate = "erpnext_ui.install.after_migrate"
 
 # Uninstallation
 # ------------
@@ -115,6 +116,7 @@ app_license = "mit"
 # To hook into the build process
 
 # after_build = "erpnext_ui.build.after_build"
+after_build = ["erpnext_ui.build.after_build"]
 
 # Desk Notifications
 # ------------------

@@ -1,13 +1,25 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useLocale } from '@/composables/useLocale'
+import { useFrappeCall } from '@/composables/useFrappe'
 
-const { t, formatCurrency } = useLocale()
+const { t, formatCurrency, lang } = useLocale()
+const { call } = useFrappeCall()
 
 const chartLoaded = ref(false)
 const ApexChart = ref(null)
+const isLoading = ref(true)
 
-// Chart options
+const monthLabels = computed(() => {
+  const labels = []
+  const now = new Date()
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+    labels.push(d.toLocaleDateString(lang.value === 'ar' ? 'ar-SA' : 'en-US', { month: 'short' }))
+  }
+  return labels
+})
+
 const revenueChartOptions = computed(() => ({
   chart: {
     type: 'area',
@@ -25,31 +37,56 @@ const revenueChartOptions = computed(() => ({
   stroke: { curve: 'smooth', width: 2 },
   grid: { borderColor: 'var(--surface-200)', strokeDashArray: 4, padding: { left: 0, right: 0 } },
   xaxis: {
-    categories: [t('Jan','يناير'), t('Feb','فبراير'), t('Mar','مارس'), t('Apr','أبريل'), t('May','مايو'), t('Jun','يونيو'), t('Jul','يوليو')],
+    categories: monthLabels.value,
     axisBorder: { show: false },
     axisTicks: { show: false },
     labels: { style: { fontSize: '11px' } },
   },
-  yaxis: { labels: { style: { fontSize: '11px' }, formatter: v => `${(v / 1000).toFixed(0)}K` } },
-  tooltip: { theme: 'dark', y: { formatter: v => formatCurrency(v) } },
+  yaxis: { labels: { style: { fontSize: '11px' }, formatter: (v) => `${(v / 1000).toFixed(0)}K` } },
+  tooltip: { theme: 'dark', y: { formatter: (v) => formatCurrency(v) } },
   legend: { position: 'top', horizontalAlign: 'right', fontSize: '12px', markers: { radius: 4 } },
   dataLabels: { enabled: false },
 }))
 
-const revenueChartSeries = ref([
-  { name: t('Revenue', 'الإيرادات'), data: [45000, 52000, 38000, 65000, 48000, 72000, 84000] },
-  { name: t('Expenses', 'المصروفات'), data: [32000, 41000, 29000, 51000, 38000, 55000, 62000] },
+const revenueChartSeries = computed(() => [
+  { name: t('Revenue', 'الإيرادات'), data: revenueData.value.revenue },
+  { name: t('Expenses', 'المصروفات'), data: revenueData.value.expenses },
 ])
 
-const healthScore = ref(87)
+const revenueData = ref({ revenue: [], expenses: [] })
+
+const healthScore = ref(0)
+const healthMetrics = ref({
+  cash_flow: 0,
+  receivables: 0,
+  inventory: 0,
+  compliance: 0,
+})
 
 onMounted(async () => {
   try {
-    const mod = await import('vue3-apexcharts')
-    ApexChart.value = mod.default
-    chartLoaded.value = true
+    const [metrics] = await Promise.all([
+      call('erpnext_ui.api.dashboard.get_dashboard_metrics'),
+      import('vue3-apexcharts').then((mod) => {
+        ApexChart.value = mod.default
+        chartLoaded.value = true
+      }),
+    ])
+
+    if (metrics?.analytics) {
+      revenueData.value = {
+        revenue: metrics.analytics.revenue || [],
+        expenses: metrics.analytics.expenses || [],
+      }
+      if (metrics.analytics.health) {
+        healthScore.value = metrics.analytics.health.score
+        healthMetrics.value = metrics.analytics.health
+      }
+    }
   } catch (err) {
-    console.error('Failed to load ApexCharts:', err)
+    console.error('Failed to load analytics:', err)
+  } finally {
+    isLoading.value = false
   }
 })
 </script>
@@ -58,21 +95,17 @@ onMounted(async () => {
   <section class="px-4 lg:px-4">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-lg font-display font-semibold text-[var(--text-primary)]">{{ t('Analytics', 'التحليلات') }}</h2>
+      <router-link to="/analytics" class="text-xs text-brand-600 hover:text-brand-700 font-medium">{{ t('Full Report', 'التقرير الكامل') }}</router-link>
     </div>
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
-      <!-- Revenue Chart (2 cols) -->
       <div class="lg:col-span-2 card-interactive bg-surface-0 p-5 lg:p-6">
         <div class="flex items-center justify-between mb-4">
           <div>
             <h3 class="text-sm font-semibold text-[var(--text-primary)]">{{ t('Revenue Overview', 'نظرة عامة على الإيرادات') }}</h3>
-            <p class="text-xs text-[var(--text-tertiary)] mt-0.5">{{ t('Last 7 months performance', 'أداء آخر 7 أشهر') }}</p>
-          </div>
-          <div class="flex gap-1 bg-surface-100 rounded-xl p-1">
-            <button class="px-3 py-1 rounded-lg text-xs font-medium bg-surface-0 shadow-sm text-[var(--text-primary)]">{{ t('Monthly', 'شهري') }}</button>
-            <button class="px-3 py-1 rounded-lg text-xs font-medium text-[var(--text-tertiary)]">{{ t('Weekly', 'أسبوعي') }}</button>
+            <p class="text-xs text-[var(--text-tertiary)] mt-0.5">{{ t('Last 7 months from submitted invoices', 'آخر 7 أشهر من الفواتير المعتمدة') }}</p>
           </div>
         </div>
-        <div v-if="chartLoaded && ApexChart" class="w-full">
+        <div v-if="chartLoaded && ApexChart && !isLoading" class="w-full">
           <component :is="ApexChart" type="area" :options="revenueChartOptions" :series="revenueChartSeries" height="280" />
         </div>
         <div v-else class="w-full h-[280px] flex items-center justify-center">
@@ -80,11 +113,9 @@ onMounted(async () => {
         </div>
       </div>
 
-      <!-- Business Health Card -->
       <div class="card-interactive bg-surface-0 p-5 lg:p-6">
         <h3 class="text-sm font-semibold text-[var(--text-primary)] mb-4">{{ t('Business Health', 'صحة الأعمال') }}</h3>
 
-        <!-- Score Ring -->
         <div class="flex justify-center mb-6">
           <div class="relative w-32 h-32">
             <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
@@ -100,42 +131,41 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- Mini Stats -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
             <span class="text-xs text-[var(--text-secondary)]">{{ t('Cash Flow', 'التدفق النقدي') }}</span>
             <div class="flex items-center gap-1.5">
               <div class="w-16 h-1.5 rounded-full bg-surface-200 overflow-hidden">
-                <div class="h-full rounded-full bg-emerald-500" style="width: 78%"></div>
+                <div class="h-full rounded-full bg-emerald-500 transition-all duration-700" :style="{ width: `${healthMetrics.cash_flow}%` }"></div>
               </div>
-              <span class="text-xs font-medium text-[var(--text-primary)]">78%</span>
+              <span class="text-xs font-medium text-[var(--text-primary)]">{{ healthMetrics.cash_flow }}%</span>
             </div>
           </div>
           <div class="flex items-center justify-between">
             <span class="text-xs text-[var(--text-secondary)]">{{ t('Receivables', 'المستحقات') }}</span>
             <div class="flex items-center gap-1.5">
               <div class="w-16 h-1.5 rounded-full bg-surface-200 overflow-hidden">
-                <div class="h-full rounded-full bg-blue-500" style="width: 62%"></div>
+                <div class="h-full rounded-full bg-blue-500 transition-all duration-700" :style="{ width: `${healthMetrics.receivables}%` }"></div>
               </div>
-              <span class="text-xs font-medium text-[var(--text-primary)]">62%</span>
+              <span class="text-xs font-medium text-[var(--text-primary)]">{{ healthMetrics.receivables }}%</span>
             </div>
           </div>
           <div class="flex items-center justify-between">
             <span class="text-xs text-[var(--text-secondary)]">{{ t('Inventory', 'المخزون') }}</span>
             <div class="flex items-center gap-1.5">
               <div class="w-16 h-1.5 rounded-full bg-surface-200 overflow-hidden">
-                <div class="h-full rounded-full bg-violet-500" style="width: 91%"></div>
+                <div class="h-full rounded-full bg-violet-500 transition-all duration-700" :style="{ width: `${healthMetrics.inventory}%` }"></div>
               </div>
-              <span class="text-xs font-medium text-[var(--text-primary)]">91%</span>
+              <span class="text-xs font-medium text-[var(--text-primary)]">{{ healthMetrics.inventory }}%</span>
             </div>
           </div>
           <div class="flex items-center justify-between">
             <span class="text-xs text-[var(--text-secondary)]">{{ t('Compliance', 'الامتثال') }}</span>
             <div class="flex items-center gap-1.5">
               <div class="w-16 h-1.5 rounded-full bg-surface-200 overflow-hidden">
-                <div class="h-full rounded-full bg-amber-500" style="width: 95%"></div>
+                <div class="h-full rounded-full bg-amber-500 transition-all duration-700" :style="{ width: `${healthMetrics.compliance}%` }"></div>
               </div>
-              <span class="text-xs font-medium text-[var(--text-primary)]">95%</span>
+              <span class="text-xs font-medium text-[var(--text-primary)]">{{ healthMetrics.compliance }}%</span>
             </div>
           </div>
         </div>

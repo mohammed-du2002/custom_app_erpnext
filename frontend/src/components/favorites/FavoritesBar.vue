@@ -3,7 +3,7 @@ import { useWorkspaceStore } from '@/stores/workspace'
 import { useLocale } from '@/composables/useLocale'
 
 const workspaceStore = useWorkspaceStore()
-const { t } = useLocale()
+const { t, tf } = useLocale()
 
 const colorMap = {
   blue: 'from-blue-500 to-blue-600',
@@ -42,7 +42,7 @@ const iconMap = {
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="iconMap[fav.icon] || iconMap['file-text']" />
           </svg>
         </div>
-        <span class="text-sm font-medium text-[var(--text-primary)] whitespace-nowrap">{{ fav.label }}</span>
+        <span class="text-sm font-medium text-[var(--text-primary)] whitespace-nowrap">{{ tf(fav, 'label') }}</span>
         <svg class="w-4 h-4 text-[var(--text-tertiary)] opacity-0 group-hover:opacity-100 transition-opacity rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
         </svg>

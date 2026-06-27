@@ -1,0 +1,85 @@
+{
+ "actions": [],
+ "creation": "2026-06-21 12:00:00.000000",
+ "doctype": "DocType",
+ "document_type": "Setup",
+ "engine": "InnoDB",
+ "field_order": [
+  "brand_name",
+  "subtitle",
+  "column_break_1",
+  "primary_color",
+  "accent_color",
+  "section_logo",
+  "logo_url"
+ ],
+ "fields": [
+  {
+   "default": "ERPNext",
+   "fieldname": "brand_name",
+   "fieldtype": "Data",
+   "label": "Brand Name",
+   "reqd": 1
+  },
+  {
+   "default": "Enterprise Suite",
+   "fieldname": "subtitle",
+   "fieldtype": "Data",
+   "label": "Subtitle"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "#3b82f6",
+   "fieldname": "primary_color",
+   "fieldtype": "Data",
+   "label": "Primary Color"
+  },
+  {
+   "default": "#8b5cf6",
+   "fieldname": "accent_color",
+   "fieldtype": "Data",
+   "label": "Accent Color"
+  },
+  {
+   "fieldname": "section_logo",
+   "fieldtype": "Section Break",
+   "label": "Logo"
+  },
+  {
+   "description": "Optional public URL for navbar logo (e.g. /assets/erpnext_ui/logo.svg)",
+   "fieldname": "logo_url",
+   "fieldtype": "Data",
+   "label": "Logo URL"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-06-21 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Modern ERPNext UI",
+ "name": "Dashboard Branding Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "All"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

@@ -7,10 +7,10 @@ const { t, formatCurrency, formatNumber } = useLocale()
 const { call } = useFrappeCall()
 
 const kpis = ref([
-  { id: 'sales', label: 'Net Sales', labelAr: 'صافي المبيعات', value: 0, prefix: '', suffix: '', trend: 12.5, trendUp: true, color: 'emerald', loading: true },
-  { id: 'collections', label: "Today's Collections", labelAr: 'تحصيلات اليوم', value: 0, prefix: '', suffix: '', trend: 8.2, trendUp: true, color: 'blue', loading: true },
-  { id: 'due', label: 'Due Invoices', labelAr: 'فواتير مستحقة', value: 0, prefix: '', suffix: '', trend: 3, trendUp: false, color: 'amber', loading: true },
-  { id: 'inventory', label: 'Inventory Activity', labelAr: 'حركة المخزون', value: 0, prefix: '', suffix: '', trend: 5.8, trendUp: true, color: 'violet', loading: true },
+  { id: 'sales', label: "Today's Sales", labelAr: 'مبيعات اليوم', value: 0, trend: 0, trendUp: true, color: 'emerald', loading: true, isCurrency: true },
+  { id: 'collections', label: "Today's Collections", labelAr: 'تحصيلات اليوم', value: 0, trend: 0, trendUp: true, color: 'blue', loading: true, isCurrency: true },
+  { id: 'due', label: 'Due Invoices', labelAr: 'فواتير مستحقة', value: 0, trend: 0, trendUp: false, color: 'amber', loading: true, isCurrency: false },
+  { id: 'inventory', label: 'Stock Movements (MTD)', labelAr: 'حركات المخزون (الشهر)', value: 0, trend: 0, trendUp: true, color: 'violet', loading: true, isCurrency: false },
 ])
 
 const colorMap = {
@@ -21,30 +21,46 @@ const colorMap = {
 }
 
 onMounted(async () => {
-  // Simulate loading then fetch real data
-  setTimeout(() => {
-    kpis.value[0].value = 284500; kpis.value[0].loading = false
-    kpis.value[1].value = 42300; kpis.value[1].loading = false
-    kpis.value[2].value = 17; kpis.value[2].loading = false
-    kpis.value[3].value = 156; kpis.value[3].loading = false
-  }, 800)
-
-  // Try to fetch real data from ERPNext
   try {
-    const salesCount = await call('frappe.client.get_count', { doctype: 'Sales Invoice', filters: { docstatus: 1 } })
-    if (salesCount !== undefined) { kpis.value[0].value = salesCount; kpis.value[0].loading = false }
-    const dueCount = await call('frappe.client.get_count', { doctype: 'Sales Invoice', filters: { docstatus: 1, outstanding_amount: ['>', 0] } })
-    if (dueCount !== undefined) { kpis.value[2].value = dueCount; kpis.value[2].loading = false }
-    const stockCount = await call('frappe.client.get_count', { doctype: 'Stock Entry', filters: { docstatus: 1 } })
-    if (stockCount !== undefined) { kpis.value[3].value = stockCount; kpis.value[3].loading = false }
-  } catch { /* Use demo data */ }
+    const metrics = await call('erpnext_ui.api.dashboard.get_dashboard_metrics')
+    if (!metrics?.kpis) return
+
+    const { kpis: data } = metrics
+    kpis.value[0].value = data.net_sales_today
+    kpis.value[0].trend = Math.abs(data.net_sales_trend)
+    kpis.value[0].trendUp = data.net_sales_trend >= 0
+    kpis.value[0].loading = false
+
+    kpis.value[1].value = data.collections_today
+    kpis.value[1].trend = Math.abs(data.collections_trend)
+    kpis.value[1].trendUp = data.collections_trend >= 0
+    kpis.value[1].loading = false
+
+    kpis.value[2].value = data.due_invoices
+    kpis.value[2].trend = data.due_invoices
+    kpis.value[2].trendUp = false
+    kpis.value[2].loading = false
+
+    kpis.value[3].value = data.inventory_activity
+    kpis.value[3].trend = Math.abs(data.inventory_trend)
+    kpis.value[3].trendUp = data.inventory_trend >= 0
+    kpis.value[3].loading = false
+  } catch (err) {
+    console.error('Failed to load dashboard KPIs:', err)
+    kpis.value.forEach((kpi) => { kpi.loading = false })
+  }
 })
 
 function displayValue(kpi) {
-  if (kpi.id === 'sales' || kpi.id === 'collections') {
-    return formatCurrency(kpi.value)
-  }
+  if (kpi.isCurrency) return formatCurrency(kpi.value)
   return formatNumber(kpi.value)
+}
+
+function trendLabel(kpi) {
+  if (kpi.id === 'due') {
+    return t('outstanding', 'مستحقة')
+  }
+  return `${kpi.trend}%`
 }
 </script>
 
@@ -52,7 +68,7 @@ function displayValue(kpi) {
   <section class="px-4 lg:px-4">
     <div class="flex items-center justify-between mb-4">
       <h2 class="text-lg font-display font-semibold text-[var(--text-primary)]">{{ t('Key Metrics', 'المؤشرات الرئيسية') }}</h2>
-      <button class="text-xs text-brand-600 hover:text-brand-700 font-medium">{{ t('View All', 'عرض الكل') }}</button>
+      <router-link to="/analytics" class="text-xs text-brand-600 hover:text-brand-700 font-medium">{{ t('View All', 'عرض الكل') }}</router-link>
     </div>
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
       <div
@@ -61,14 +77,12 @@ function displayValue(kpi) {
         class="card-interactive bg-surface-0 p-4 lg:p-5 animate-slide-up"
         :style="{ animationDelay: `${index * 0.08}s` }"
       >
-        <!-- Skeleton -->
         <template v-if="kpi.loading">
           <div class="skeleton h-4 w-20 mb-3"></div>
           <div class="skeleton h-8 w-32 mb-2"></div>
           <div class="skeleton h-3 w-16"></div>
         </template>
 
-        <!-- Loaded -->
         <template v-else>
           <div class="flex items-center justify-between mb-3">
             <span class="text-xs font-medium text-[var(--text-tertiary)]">{{ t(kpi.label, kpi.labelAr) }}</span>
@@ -84,14 +98,20 @@ function displayValue(kpi) {
           </p>
           <div class="flex items-center gap-1.5">
             <span
+              v-if="kpi.id !== 'due'"
               class="inline-flex items-center gap-0.5 text-xs font-medium"
               :class="kpi.trendUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
             >
               <svg v-if="kpi.trendUp" class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>
               <svg v-else class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
-              {{ kpi.trend }}%
+              {{ trendLabel(kpi) }}
             </span>
-            <span class="text-[10px] text-[var(--text-tertiary)]">{{ t('vs last month', 'مقارنة بالشهر الماضي') }}</span>
+            <span v-else class="text-xs font-medium text-amber-600 dark:text-amber-400">
+              {{ trendLabel(kpi) }}
+            </span>
+            <span class="text-[10px] text-[var(--text-tertiary)]">
+              {{ kpi.id === 'due' ? t('invoices', 'فواتير') : t('vs last month', 'مقارنة بالشهر الماضي') }}
+            </span>
           </div>
         </template>
       </div>

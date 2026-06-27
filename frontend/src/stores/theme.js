@@ -66,6 +66,29 @@ export const useThemeStore = defineStore('theme', () => {
 
   function updateBrand(config) {
     brandConfig.value = { ...brandConfig.value, ...config }
+    applyBrandCss()
+  }
+
+  function applyBrandFromServer(branding) {
+    if (!branding) return
+    brandConfig.value = {
+      ...brandConfig.value,
+      name: branding.brand_name || brandConfig.value.name,
+      subtitle: branding.subtitle || brandConfig.value.subtitle,
+      primaryColor: branding.primary_color || brandConfig.value.primaryColor,
+      accentColor: branding.accent_color || brandConfig.value.accentColor,
+      logoUrl: branding.logo_url || brandConfig.value.logoUrl,
+    }
+    applyBrandCss()
+  }
+
+  function applyBrandCss() {
+    if (brandConfig.value.primaryColor) {
+      document.documentElement.style.setProperty('--brand-primary', brandConfig.value.primaryColor)
+    }
+    if (brandConfig.value.accentColor) {
+      document.documentElement.style.setProperty('--brand-accent', brandConfig.value.accentColor)
+    }
   }
 
   function init() {
@@ -73,14 +96,7 @@ export const useThemeStore = defineStore('theme', () => {
     document.documentElement.classList.toggle('dark', isDark.value)
     document.documentElement.dir = isRTL.value ? 'rtl' : 'ltr'
     document.documentElement.lang = isRTL.value ? 'ar' : 'en'
-
-    // Apply brand colors as CSS custom properties
-    if (brandConfig.value.primaryColor) {
-      document.documentElement.style.setProperty(
-        '--brand-primary',
-        brandConfig.value.primaryColor
-      )
-    }
+    applyBrandCss()
   }
 
   return {
@@ -99,6 +115,8 @@ export const useThemeStore = defineStore('theme', () => {
     toggleMobileSidebar,
     closeMobileSidebar,
     updateBrand,
+    applyBrandFromServer,
+    applyBrandCss,
     init,
   }
 })

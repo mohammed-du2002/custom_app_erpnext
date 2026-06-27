@@ -41,10 +41,10 @@ const mainOptions = computed(() => ({
   dataLabels: { enabled: false }
 }))
 
-const mainSeries = ref([
+const mainSeries = computed(() => [
   { name: t('Sales', 'المبيعات'), data: [120000, 185000, 240000, 310000] },
   { name: t('Purchases', 'المشتريات'), data: [85000, 110000, 150000, 190000] },
-  { name: t('Profit', 'الأرباح'), data: [35000, 75000, 90000, 120000] }
+  { name: t('Profit', 'الأرباح'), data: [35000, 75000, 90000, 120000] },
 ])
 </script>
 

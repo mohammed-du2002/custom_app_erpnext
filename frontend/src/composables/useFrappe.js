@@ -29,11 +29,14 @@ export function useFrappeCall(options = {}) {
         body: JSON.stringify(args),
       })
       const json = await res.json()
-      if (json.exc) {
-        error.value = json.exc
-      } else {
-        data.value = json.message
+      if (!res.ok || json.exc) {
+        const msg = json._server_messages
+          ? JSON.parse(json._server_messages).map(m => JSON.parse(m).message).join(' ')
+          : (json.message || `API error (${res.status})`)
+        error.value = msg
+        throw new Error(msg)
       }
+      data.value = json.message
       return json.message
     } catch (err) {
       error.value = err.message
@@ -41,6 +44,12 @@ export function useFrappeCall(options = {}) {
     } finally {
       isLoading.value = false
     }
+  }
+
+  function getCSRFToken() {
+    return window.frappe?.csrf_token
+      || document.cookie.split('; ').find(row => row.startsWith('csrf_token='))?.split('=')[1]
+      || ''
   }
 
   async function getList(doctype, opts = {}) {
